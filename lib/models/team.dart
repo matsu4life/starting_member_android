@@ -4,7 +4,7 @@ import 'player.dart';
 import 'staff.dart';
 import 'lineup.dart';
 
-enum JerseyPattern { solid, stripes, halves, quarters, diagonal }
+enum JerseyPattern { solid, stripes, border, halves, quarters, diagonal }
 
 class Team {
   final String id;
@@ -15,7 +15,6 @@ class Team {
   String jerseyPrimaryHex;
   String jerseySecondaryHex;
   String jerseyPantsHex;
-  String jerseySockHex;
   List<Player> players;
   List<StaffMember> staff;
   List<Lineup> lineupHistory;
@@ -30,7 +29,6 @@ class Team {
     this.jerseyPrimaryHex = '2563EB',
     this.jerseySecondaryHex = 'FFFFFF',
     this.jerseyPantsHex = '1D4ED8',
-    this.jerseySockHex = 'FFFFFF',
     List<Player>? players,
     List<StaffMember>? staff,
     List<Lineup>? lineupHistory,
@@ -50,7 +48,6 @@ class Team {
         'jerseyPrimaryHex': jerseyPrimaryHex,
         'jerseySecondaryHex': jerseySecondaryHex,
         'jerseyPantsHex': jerseyPantsHex,
-        'jerseySockHex': jerseySockHex,
         'players': players.map((p) => p.toJson()).toList(),
         'staff': staff.map((s) => s.toJson()).toList(),
         'lineupHistory': lineupHistory.map((l) => l.toJson()).toList(),
@@ -72,7 +69,6 @@ class Team {
       jerseyPrimaryHex: json['jerseyPrimaryHex'] as String? ?? '2563EB',
       jerseySecondaryHex: json['jerseySecondaryHex'] as String? ?? 'FFFFFF',
       jerseyPantsHex: json['jerseyPantsHex'] as String? ?? '1D4ED8',
-      jerseySockHex: json['jerseySockHex'] as String? ?? 'FFFFFF',
       players: (json['players'] as List<dynamic>?)
               ?.map((p) => Player.fromJson(p as Map<String, dynamic>))
               .toList() ??

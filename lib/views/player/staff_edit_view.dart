@@ -63,7 +63,12 @@ class _StaffEditViewState extends State<StaffEditView> {
 
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
-    if (name.isEmpty) return;
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('スタッフ名を入力してください')),
+      );
+      return;
+    }
 
     _working.name = name;
     _working.role = _roleCtrl.text.trim().isEmpty ? '監督' : _roleCtrl.text.trim();

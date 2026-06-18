@@ -15,7 +15,7 @@ class LineupSetupView extends StatefulWidget {
 class _LineupSetupViewState extends State<LineupSetupView> {
   GameFormat _format = GameFormat.eleven;
   Formation? _formation;
-  String _opponent = '';
+  late TextEditingController _opponentCtrl;
   DateTime _date = DateTime.now();
   PitchStyle _pitchStyle = PitchStyle.stripes;
 
@@ -26,21 +26,29 @@ class _LineupSetupViewState extends State<LineupSetupView> {
       final l = widget.existingLineup!;
       _format = l.gameFormat;
       _formation = l.formation;
-      _opponent = l.opponentName;
+      _opponentCtrl = TextEditingController(text: l.opponentName);
       _date = l.date;
       _pitchStyle = l.pitchStyle;
     } else {
       _formation = FormationPresets.forFormat(_format).firstOrNull;
+      _opponentCtrl = TextEditingController();
     }
+  }
+
+  @override
+  void dispose() {
+    _opponentCtrl.dispose();
+    super.dispose();
   }
 
   void _proceed() {
     if (_formation == null) return;
+    final opponent = _opponentCtrl.text.trim();
     final lineup = widget.existingLineup != null
         ? Lineup(
             id: widget.existingLineup!.id,
             date: _date,
-            opponentName: _opponent,
+            opponentName: opponent,
             gameFormat: _format,
             formation: _formation!,
             assignments: widget.existingLineup!.assignments,
@@ -51,7 +59,7 @@ class _LineupSetupViewState extends State<LineupSetupView> {
           )
         : Lineup(
             date: _date,
-            opponentName: _opponent,
+            opponentName: opponent,
             gameFormat: _format,
             formation: _formation!,
             pitchStyle: _pitchStyle,
@@ -115,12 +123,11 @@ class _LineupSetupViewState extends State<LineupSetupView> {
             const SizedBox(height: 20),
           ],
 
-          _label('対戦相手'),
+          _label('対戦相手（任意）'),
           TextField(
-            controller: TextEditingController(text: _opponent),
+            controller: _opponentCtrl,
             style: const TextStyle(color: Colors.white),
             decoration: _inputDeco('例：○○FC'),
-            onChanged: (v) => _opponent = v,
           ),
           const SizedBox(height: 20),
 

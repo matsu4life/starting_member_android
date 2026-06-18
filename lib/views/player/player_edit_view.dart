@@ -64,7 +64,12 @@ class _PlayerEditViewState extends State<PlayerEditView> {
 
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
-    if (name.isEmpty) return;
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('選手名を入力してください')),
+      );
+      return;
+    }
     final number = int.tryParse(_numberCtrl.text.trim()) ?? 1;
 
     final saved = _working.copyWith(
