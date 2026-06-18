@@ -1,0 +1,197 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/team.dart';
+import '../models/player.dart';
+import '../models/staff.dart';
+import '../models/lineup.dart';
+
+class AppStore extends ChangeNotifier {
+  List<Team> _teams = [];
+  Uint8List? _backgroundImageData;
+  double backgroundOpacity = 0.3;
+  double backgroundScale = 1.0;
+
+  List<Team> get teams => _teams;
+  Uint8List? get backgroundImageData => _backgroundImageData;
+
+  AppStore() {
+    _load();
+  }
+
+  // ── 永続化 ──────────────────────────────────────────────
+
+  Future<File> get _teamsFile async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/teams.json');
+  }
+
+  Future<File> get _bgFile async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/background.jpg');
+  }
+
+  Future<void> _load() async {
+    try {
+      final file = await _teamsFile;
+      if (await file.exists()) {
+        final json = jsonDecode(await file.readAsString()) as List<dynamic>;
+        _teams = json.map((e) => Team.fromJson(e as Map<String, dynamic>)).toList();
+      }
+
+      final bgFile = await _bgFile;
+      if (await bgFile.exists()) {
+        _backgroundImageData = await bgFile.readAsBytes();
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      backgroundOpacity = prefs.getDouble('bgOpacity') ?? 0.3;
+      backgroundScale = prefs.getDouble('bgScale') ?? 1.0;
+
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _save() async {
+    final file = await _teamsFile;
+    final json = jsonEncode(_teams.map((t) => t.toJson()).toList());
+    await file.writeAsString(json);
+  }
+
+  Future<void> saveBackgroundImage(Uint8List data) async {
+    _backgroundImageData = data;
+    final file = await _bgFile;
+    await file.writeAsBytes(data);
+    notifyListeners();
+  }
+
+  Future<void> removeBackgroundImage() async {
+    _backgroundImageData = null;
+    final file = await _bgFile;
+    if (await file.exists()) await file.delete();
+    notifyListeners();
+  }
+
+  Future<void> saveBackgroundSettings({double? opacity, double? scale}) async {
+    if (opacity != null) backgroundOpacity = opacity;
+    if (scale != null) backgroundScale = scale;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('bgOpacity', backgroundOpacity);
+    await prefs.setDouble('bgScale', backgroundScale);
+    notifyListeners();
+  }
+
+  // ── チーム CRUD ──────────────────────────────────────────
+
+  Future<void> addTeam(Team team) async {
+    _teams.add(team);
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> updateTeam(Team team) async {
+    final idx = _teams.indexWhere((t) => t.id == team.id);
+    if (idx != -1) {
+      _teams[idx] = team;
+      notifyListeners();
+      await _save();
+    }
+  }
+
+  Future<void> deleteTeam(String teamId) async {
+    _teams.removeWhere((t) => t.id == teamId);
+    notifyListeners();
+    await _save();
+  }
+
+  Team? getTeam(String teamId) {
+    try {
+      return _teams.firstWhere((t) => t.id == teamId);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── 選手 CRUD ────────────────────────────────────────────
+
+  Future<void> addPlayer(String teamId, Player player) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    team.players.add(player);
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> updatePlayer(String teamId, Player player) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    final idx = team.players.indexWhere((p) => p.id == player.id);
+    if (idx != -1) {
+      team.players[idx] = player;
+      notifyListeners();
+      await _save();
+    }
+  }
+
+  Future<void> deletePlayer(String teamId, String playerId) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    team.players.removeWhere((p) => p.id == playerId);
+    notifyListeners();
+    await _save();
+  }
+
+  // ── スタッフ CRUD ────────────────────────────────────────
+
+  Future<void> addStaff(String teamId, StaffMember staff) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    team.staff.add(staff);
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> updateStaff(String teamId, StaffMember staff) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    final idx = team.staff.indexWhere((s) => s.id == staff.id);
+    if (idx != -1) {
+      team.staff[idx] = staff;
+      notifyListeners();
+      await _save();
+    }
+  }
+
+  Future<void> deleteStaff(String teamId, String staffId) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    team.staff.removeWhere((s) => s.id == staffId);
+    notifyListeners();
+    await _save();
+  }
+
+  // ── スタメン履歴 ──────────────────────────────────────────
+
+  Future<void> saveLineup(String teamId, Lineup lineup) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    final idx = team.lineupHistory.indexWhere((l) => l.id == lineup.id);
+    if (idx != -1) {
+      team.lineupHistory[idx] = lineup;
+    } else {
+      team.lineupHistory.insert(0, lineup);
+    }
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> deleteLineup(String teamId, String lineupId) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    team.lineupHistory.removeWhere((l) => l.id == lineupId);
+    notifyListeners();
+    await _save();
+  }
+}
