@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 import 'player.dart';
+import 'match_record.dart';
 
 enum GameFormat {
   five('5人制（フットサル）', 5),
@@ -12,6 +13,22 @@ enum GameFormat {
   final String label;
   final int defaultPlayerCount;
   bool get hasPresets => this != GameFormat.custom;
+
+  /// 試合時間（分）の初期値。試合記録で出場時間を計算するときに使う。
+  int get defaultMatchMinutes {
+    switch (this) {
+      case GameFormat.five:
+        return 40;
+      case GameFormat.seven:
+        return 50;
+      case GameFormat.eight:
+        return 60;
+      case GameFormat.eleven:
+        return 90;
+      case GameFormat.custom:
+        return 60;
+    }
+  }
 }
 
 enum PitchStyle { stripes, checker, diamond, plain }
@@ -122,6 +139,7 @@ class Lineup {
   List<String> selectedStaffIds;
   PitchStyle pitchStyle;
   String note;
+  MatchRecord? record; // 試合の記録（アーカイブ）。未入力なら null
 
   Lineup({
     String? id,
@@ -135,6 +153,7 @@ class Lineup {
     List<String>? selectedStaffIds,
     this.pitchStyle = PitchStyle.stripes,
     this.note = '',
+    this.record,
   })  : id = id ?? const Uuid().v4(),
         date = date ?? DateTime.now(),
         assignments = assignments ?? [],
@@ -153,6 +172,7 @@ class Lineup {
         'selectedStaffIds': selectedStaffIds,
         'pitchStyle': pitchStyle.name,
         'note': note,
+        'record': record?.toJson(),
       };
 
   factory Lineup.fromJson(Map<String, dynamic> json) {
@@ -177,6 +197,9 @@ class Lineup {
         orElse: () => PitchStyle.stripes,
       ),
       note: json['note'] as String? ?? '',
+      record: json['record'] != null
+          ? MatchRecord.fromJson(json['record'] as Map<String, dynamic>)
+          : null,
     );
   }
 }

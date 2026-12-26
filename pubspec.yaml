@@ -2,7 +2,7 @@ name: starting_member
 description: "StartingMember - サッカーチームのスタメン管理アプリ"
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ^3.12.2

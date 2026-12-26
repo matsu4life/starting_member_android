@@ -7,12 +7,16 @@ import '../models/team.dart';
 import '../models/player.dart';
 import '../models/staff.dart';
 import '../models/lineup.dart';
+import '../models/match_record.dart';
+import 'package:uuid/uuid.dart';
 
 class AppStore extends ChangeNotifier {
   List<Team> _teams = [];
   Uint8List? _backgroundImageData;
   double backgroundOpacity = 0.3;
   double backgroundScale = 1.0;
+
+  String? _docsPath;
 
   List<Team> get teams => _teams;
   Uint8List? get backgroundImageData => _backgroundImageData;
@@ -35,6 +39,7 @@ class AppStore extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
+      _docsPath = (await getApplicationDocumentsDirectory()).path;
       final file = await _teamsFile;
       if (await file.exists()) {
         final json = jsonDecode(await file.readAsString()) as List<dynamic>;
@@ -179,6 +184,8 @@ class AppStore extends ChangeNotifier {
     if (team == null) return;
     final idx = team.lineupHistory.indexWhere((l) => l.id == lineup.id);
     if (idx != -1) {
+      // スタメン編集画面は試合記録を扱わないので、既存の記録を引き継ぐ
+      lineup.record ??= team.lineupHistory[idx].record;
       team.lineupHistory[idx] = lineup;
     } else {
       team.lineupHistory.insert(0, lineup);
@@ -190,8 +197,48 @@ class AppStore extends ChangeNotifier {
   Future<void> deleteLineup(String teamId, String lineupId) async {
     final team = getTeam(teamId);
     if (team == null) return;
+    final target = team.lineupHistory.where((l) => l.id == lineupId);
+    for (final l in target) {
+      for (final f in l.record?.photoFiles ?? const <String>[]) {
+        await _deletePhotoFile(f);
+      }
+    }
     team.lineupHistory.removeWhere((l) => l.id == lineupId);
     notifyListeners();
     await _save();
+  }
+
+  // ── 試合記録 ──────────────────────────────────────────────
+
+  /// 記録を変更したら呼ぶ（record は Lineup 内のオブジェクトを直接編集してOK）
+  Future<void> saveMatchRecord(String teamId, String lineupId, MatchRecord record) async {
+    final team = getTeam(teamId);
+    if (team == null) return;
+    final idx = team.lineupHistory.indexWhere((l) => l.id == lineupId);
+    if (idx == -1) return;
+    team.lineupHistory[idx].record = record;
+    notifyListeners();
+    await _save();
+  }
+
+  /// 試合写真は teams.json を膨らませないよう別ファイルで保存する
+  Future<String> addMatchPhoto(Uint8List bytes) async {
+    final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/match_photos');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    final name = '${const Uuid().v4()}.jpg';
+    await File('${dir.path}/$name').writeAsBytes(bytes);
+    return name;
+  }
+
+  File? matchPhotoFile(String name) {
+    if (_docsPath == null) return null;
+    return File('$_docsPath/match_photos/$name');
+  }
+
+  Future<void> deleteMatchPhoto(String name) => _deletePhotoFile(name);
+
+  Future<void> _deletePhotoFile(String name) async {
+    final f = matchPhotoFile(name);
+    if (f != null && await f.exists()) await f.delete();
   }
 }

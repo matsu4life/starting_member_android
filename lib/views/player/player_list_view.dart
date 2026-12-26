@@ -6,6 +6,7 @@ import '../../viewmodels/app_store.dart';
 import '../shared/player_avatar.dart';
 import '../lineup/lineup_setup_view.dart';
 import '../lineup/lineup_history_view.dart';
+import '../match/season_stats_view.dart';
 import 'player_edit_view.dart';
 import 'staff_edit_view.dart';
 
@@ -27,9 +28,15 @@ class PlayerListView extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.history),
-            tooltip: 'スタメン履歴',
+            tooltip: '試合履歴',
             onPressed: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => LineupHistoryView(teamId: teamId))),
+          ),
+          IconButton(
+            icon: const Icon(Icons.leaderboard),
+            tooltip: 'シーズン成績',
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => SeasonStatsView(teamId: teamId))),
           ),
           IconButton(
             icon: const Icon(Icons.sports_soccer),

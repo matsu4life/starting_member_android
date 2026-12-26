@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../models/lineup.dart';
+import '../../models/match_record.dart';
 import '../../viewmodels/app_store.dart';
+import '../match/match_detail_view.dart';
+import '../match/match_widgets.dart';
 import 'lineup_setup_view.dart';
 
 class LineupHistoryView extends StatelessWidget {
@@ -18,11 +21,11 @@ class LineupHistoryView extends StatelessWidget {
     final history = team.lineupHistory;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('スタメン履歴')),
+      appBar: AppBar(title: const Text('試合履歴')),
       body: history.isEmpty
           ? Center(
               child: Text(
-                '保存されたスタメンがありません',
+                '保存された試合がありません',
                 style: TextStyle(color: Colors.white.withOpacity(0.5)),
               ),
             )
@@ -46,6 +49,8 @@ class _HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateStr = DateFormat('yyyy/MM/dd').format(lineup.date);
+    final record = lineup.record;
+    final played = record != null && record.isPlayed;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -71,21 +76,36 @@ class _HistoryCard extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              '${lineup.assignments.length}人配置',
-              style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
+            if (played) _ScoreBadge(record: record) else
+              Text(
+                '${lineup.assignments.length}人配置',
+                style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
+              ),
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert, color: Colors.white.withOpacity(0.4)),
+              onSelected: (v) {
+                if (v == 'lineup') {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => LineupSetupView(teamId: teamId, existingLineup: lineup),
+                    ),
+                  );
+                } else if (v == 'delete') {
+                  _confirmDelete(context);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'lineup', child: Text('スタメンを編集')),
+                PopupMenuItem(value: 'delete', child: Text('削除', style: TextStyle(color: Colors.red))),
+              ],
             ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right, color: Colors.white.withOpacity(0.3)),
           ],
         ),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => LineupSetupView(
-              teamId: teamId,
-              existingLineup: lineup,
-            ),
+            builder: (_) => MatchDetailView(teamId: teamId, lineupId: lineup.id),
           ),
         ),
         onLongPress: () => _confirmDelete(context),
@@ -98,7 +118,7 @@ class _HistoryCard extends StatelessWidget {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('履歴を削除'),
-        content: const Text('このスタメン履歴を削除しますか？'),
+        content: const Text('この試合（スタメンと試合記録）を削除しますか？'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('キャンセル')),
           TextButton(
@@ -109,6 +129,29 @@ class _HistoryCard extends StatelessWidget {
             child: const Text('削除', style: TextStyle(color: Colors.red)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ScoreBadge extends StatelessWidget {
+  final MatchRecord record;
+  const _ScoreBadge({required this.record});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = record.result > 0
+        ? kGreen
+        : record.result < 0
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF64748B);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+      child: Text(
+        '${record.scoreFor} - ${record.scoreAgainst}',
+        style: const TextStyle(
+            color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
       ),
     );
   }
